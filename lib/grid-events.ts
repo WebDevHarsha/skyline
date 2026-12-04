@@ -1,11 +1,9 @@
-import { createReadStream } from 'node:fs'
-import { join, resolve } from 'node:path'
-import { PassThrough, Transform } from 'node:stream'
+import { PassThrough, Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { createInterface } from 'node:readline'
 import * as zlib from 'node:zlib'
 
-const DATASET_RELATIVE_PATH = join('val', 'events_2748743_grid.jsonl.zst')
+const DATASET_URL = 'https://raw.githubusercontent.com/cloud9esports/stl-hackathon-2026-grid-starter/main/val/events_2748743_grid.jsonl.zst'
 export const DEFAULT_EVENT_LIMIT = 25
 export const MAX_EVENT_LIMIT = 100
 
@@ -32,14 +30,6 @@ export class GridEventsError extends Error {
   }
 }
 
-function getDatasetPath(dataDirectory = process.env.STL_DATA_DIR) {
-  const root = dataDirectory?.trim()
-    ? resolve(dataDirectory)
-    : resolve(process.cwd(), '..', 'stl-hackathon-2026-grid-starter')
-
-  return join(root, DATASET_RELATIVE_PATH)
-}
-
 function createZstdDecoder() {
   const zlibWithZstd = zlib as typeof zlib & { createZstdDecompress: () => Transform }
 
@@ -50,15 +40,9 @@ function createZstdDecoder() {
   return zlibWithZstd.createZstdDecompress()
 }
 
-function getErrorCode(error: unknown) {
-  return typeof error === 'object' && error !== null && 'code' in error
-    ? String(error.code)
-    : ''
-}
-
 export async function readEventBatch(
   { offset, limit }: EventBatchOptions,
-  dataDirectory?: string,
+  fetcher: typeof fetch = fetch,
 ): Promise<EventBatch> {
   if (!Number.isSafeInteger(offset) || offset < 0) {
     throw new GridEventsError('Offset must be a non-negative integer.', 400, 'invalid_offset')
@@ -67,7 +51,24 @@ export async function readEventBatch(
     throw new GridEventsError(`Limit must be between 1 and ${MAX_EVENT_LIMIT}.`, 400, 'invalid_limit')
   }
 
-  const input = createReadStream(getDatasetPath(dataDirectory))
+  let response: Response
+  try {
+    response = await fetcher(DATASET_URL, { cache: 'no-store' })
+  } catch {
+    throw new GridEventsError('The event dataset could not be fetched from its public source.', 502, 'dataset_fetch_failed')
+  }
+
+  if (!response.ok) {
+    if (response.status === 404) {
+      throw new GridEventsError('The event dataset was not found at its public source.', 404, 'dataset_missing')
+    }
+    throw new GridEventsError('The public event dataset source is unavailable.', 502, 'dataset_fetch_failed')
+  }
+  if (!response.body) {
+    throw new GridEventsError('The public event dataset source returned no data.', 502, 'dataset_fetch_failed')
+  }
+
+  const input = Readable.fromWeb(response.body as import('node:stream/web').ReadableStream)
   const decoder = createZstdDecoder()
   const output = new PassThrough()
   let inputError: Error | undefined
@@ -112,18 +113,15 @@ export async function readEventBatch(
   } catch {
     await decoding.catch(() => undefined)
 
-    if (getErrorCode(inputError) === 'ENOENT') {
-      throw new GridEventsError(
-        'The event dataset was not found. Place the GRID starter checkout beside this project or set STL_DATA_DIR.',
-        404,
-        'dataset_missing',
-      )
-    }
     if (decodeError) {
       throw new GridEventsError('The event dataset could not be decompressed. Check that the Zstandard file is valid.', 422, 'decode_failed')
     }
 
-    throw new GridEventsError('The event dataset could not be read.', 500, 'dataset_read_failed')
+    if (inputError) {
+      throw new GridEventsError('The event dataset could not be read from its public source.', 502, 'dataset_read_failed')
+    }
+
+    throw new GridEventsError('The event dataset could not be processed.', 500, 'dataset_read_failed')
   }
 
   if (malformedLine !== undefined) {
