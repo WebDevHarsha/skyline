@@ -5,7 +5,7 @@ sessionId: session-261204-114329-syrp
 # Requirements
 
 ### Goal
-Replace the tournament analysis page with a very plain local viewer for `val/events_2748743_grid.jsonl.zst`, so the user can inspect the event data itself.
+Replace the tournament analysis page with a very plain local viewer for `val/events_2972936_grid.jsonl.zst`, so the user can inspect the event data itself.
 
 ### Scope
 - Show parsed JSONL envelopes as simple, readable JSON with basic loading and missing-file/error feedback; avoid adding dashboard styling or analysis features.
@@ -36,14 +36,14 @@ graph LR
 
 ### Validation Approach
 - Unit-test the JSONL reader and Zstandard decoding with small fixtures; verify missing-file and malformed-data responses are clear and do not reveal local paths.
-- With the starter checkout available, confirm the route reads `val/events_2748743_grid.jsonl.zst`, returns envelopes in file order in bounded batches, and supports loading subsequent batches.
+- With the starter checkout available, confirm the route reads `val/events_2972936_grid.jsonl.zst`, returns envelopes in file order in bounded batches, and supports loading subsequent batches.
 - Run the project lint and production build; verify the page works without `GRID_API_KEY` and the old tournament controls/results are gone.
 
 # Delivery Steps
 
 ### ✓ Step 1: Add a local Zstandard/JSONL event reader
 The app API can return ordered envelopes from the external starter checkout without copying the dataset into this repository.
-- Add `lib/grid-events.ts` to resolve the exact `val/events_2748743_grid.jsonl.zst` path from `STL_DATA_DIR`, defaulting to the sibling starter repo.
+- Add `lib/grid-events.ts` to resolve the exact `val/events_2972936_grid.jsonl.zst` path from `STL_DATA_DIR`, defaulting to the sibling starter repo.
 - Add a server-side Zstandard decoder and JSONL parser that reads envelopes in order and returns bounded batches for an offset/limit request.
 - Add `app/api/events/route.ts` following the existing App Router route-handler pattern, with clear missing-file, decode, and parse errors.
 - Add `lib/grid-events.test.mjs` with focused tests for parsing, ordering, batching, and error handling using small fixtures.
