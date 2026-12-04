@@ -55,7 +55,7 @@ The home page displays the selected file's raw event envelopes and no longer dep
 - Remove `app/api/tournaments/route.ts`, `app/api/ascent-operator/route.ts`, `lib/grid.ts`, and obsolete `lib/grid.test.mjs` coverage.
 - Run lint and build, and verify the viewer against the separate starter checkout when it is available; keep all dataset files outside the project repository.
 
-### * Step 3: Fetch and verify the requested dataset
+### ! Step 3: Fetch and verify the requested dataset
 Make the local viewer fetch and display the exact event file at runtime, without saving a copy.
 - Replace the filesystem source in `lib/grid-events.ts` with a fixed fetch to the public raw GitHub URL; do not accept arbitrary URLs or write the data to disk.
 - Verify the remote file is accessible, the local route returns parsed events, and the website renders them.
