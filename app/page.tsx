@@ -69,7 +69,7 @@ export default function Page() {
   return (
     <main>
       <h1>GRID event data</h1>
-      <p>val/events_2748743_grid.jsonl.zst</p>
+      <p>val/events_2972936_grid.jsonl.zst</p>
 
       {error && <p role="alert">{error}</p>}
       {isLoading && events.length === 0 && <p role="status">Loading events…</p>}

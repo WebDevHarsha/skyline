@@ -3,7 +3,7 @@ import { pipeline } from 'node:stream/promises'
 import { createInterface } from 'node:readline'
 import * as zlib from 'node:zlib'
 
-const DATASET_URL = 'https://raw.githubusercontent.com/cloud9esports/stl-hackathon-2026-grid-starter/main/val/events_2748743_grid.jsonl.zst'
+const DATASET_URL = 'https://raw.githubusercontent.com/cloud9esports/stl-hackathon-2026-grid-starter/main/val/events_2972936_grid.jsonl.zst'
 export const DEFAULT_EVENT_LIMIT = 25
 export const MAX_EVENT_LIMIT = 100
 
