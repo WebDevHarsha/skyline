@@ -90,24 +90,51 @@ export async function getVctTournaments(apiKey: string): Promise<GridTournament[
     throw new GridApiError('GRID did not return a VALORANT title for this API key.', 502, 'title_unavailable')
   }
 
-  const tournamentData = await graphQLRequest<{
-    tournaments: { edges: { node: { id: string; name: string } }[] }
-  }>(
-    CENTRAL_DATA_URL,
-    apiKey,
-    `query Tournaments { tournaments(filter: { title: { id: { in: [${JSON.stringify(String(valorant.id))}] } } }) { edges { node { id name } } } }`,
-  )
-
+  const tournaments: { id: string; name: string }[] = []
   const seen = new Set<string>()
 
-  return tournamentData.tournaments.edges
-    .map(({ node }) => ({ id: String(node.id), name: node.name }))
-    .filter((tournament) => {
-      if (!/\bvct\b|valorant champions|valorant masters/i.test(tournament.name) || seen.has(tournament.id)) return false
-      seen.add(tournament.id)
-      return true
-    })
-    .sort((a, b) => a.name.localeCompare(b.name))
+  for (const nameSearch of ['VCT', 'Valorant Champions', 'Valorant Masters']) {
+    const seenCursors = new Set<string>()
+    let cursor: string | null = null
+    let hasNextPage = true
+
+    while (hasNextPage) {
+      const afterArgument: string = cursor ? `after: ${JSON.stringify(cursor)} ` : ''
+      const tournamentData: {
+        tournaments: {
+          edges: { node: { id: string; name: string } }[]
+          pageInfo: { endCursor: string | null; hasNextPage: boolean }
+        }
+      } = await graphQLRequest<{
+        tournaments: {
+          edges: { node: { id: string; name: string } }[]
+          pageInfo: { endCursor: string | null; hasNextPage: boolean }
+        }
+      }>(
+        CENTRAL_DATA_URL,
+        apiKey,
+        `query Tournaments { tournaments(first: 50 ${afterArgument}filter: { title: { id: { in: [${JSON.stringify(String(valorant.id))}] } } name: { contains: ${JSON.stringify(nameSearch)} } }) { edges { node { id name } } pageInfo { endCursor hasNextPage } } }`,
+      )
+
+      for (const { node } of tournamentData.tournaments.edges) {
+        const id = String(node.id)
+        if (!/\bvct\b|valorant champions|valorant masters/i.test(node.name) || seen.has(id)) continue
+        seen.add(id)
+        tournaments.push({ id, name: node.name })
+      }
+
+      cursor = tournamentData.tournaments.pageInfo.endCursor
+      hasNextPage = tournamentData.tournaments.pageInfo.hasNextPage
+
+      if (!hasNextPage) break
+      if (!cursor || seenCursors.has(cursor)) {
+        throw new GridApiError('GRID returned invalid tournament pagination data.', 502, 'tournament_pagination_failed')
+      }
+      seenCursors.add(cursor)
+    }
+  }
+
+  return tournaments.sort((a, b) => a.name.localeCompare(b.name))
 }
 
 type SeriesPage = {
